@@ -1,15 +1,11 @@
-from flask import Flask, render_template
+from flask import Flask, render_template, Blueprint
 
-app = Flask(__name__)
+main_bq = Blueprint("main_bq", __name__)
 
-@app.route("/")
+@main_bq.route("/")
 def hello():
     return "Hello"
 
-@app.route("/about")
+@main_bq.route("/about")
 def info():
     return "An ambtious AI Engineer"
-
-@app.route("/lesson")
-def temp():
-    return render_template("index.html")
