@@ -1,11 +1,11 @@
 from flask import Flask, render_template, Blueprint
 
-main_bq = Blueprint("main_bq", __name__)
+main_bp = Blueprint("main", __name__)
 
-@main_bq.route("/")
+@main_bp.route("/")
 def hello():
-    return "Hello"
+    return render_template("base.html")
 
-@main_bq.route("/about")
+@main_bp.route("/about")
 def info():
-    return "An ambtious AI Engineer"
+    return render_template("about.html")
