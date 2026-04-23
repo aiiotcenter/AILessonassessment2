@@ -1,17 +1,21 @@
 {% extends "base.html" %}
 
 {% block content %}
-<form action="/lesson" method="post" id = "le_inp">
+<form action="/lesson" method="post" id = "le_inp" enctype="multipart/form-data">
   <p>
     <label for="input">Topic:</label>
     <textarea id="input" name="topic"></textarea>
+  </p>
+  <p>
+    <input type="file" name="file"/>
   </p>
   <p class="button">
   <button type="submit">Send your message</button>
   </p>
 
   <div id = "loader" class ="loader"></div>
-  
+
+
   {% if response %} 
     {{ response | safe }}
   {% endif %}
@@ -101,5 +105,11 @@ button {
 }
 </style>
 </form>
+
+  {% if response %}
+  <form action="/quiz" method="POST">
+    <button type="submit">Generate Quiz</button>
+  </form>
+  {% endif %}
 
 {% endblock %}
