@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block content %}
+
+<form action = "/quiz/submit" method="POST">
+    
+    {% if error %}
+    <p class="error">{{ error }}</p>
+
+    {% elif score is defined %}
+    <p>Score: {{ score }} / {{ correct_answers|length }}</p>
+    
+    {% for question in correct_answers %}
+        {% set q_index = loop.index0 %}
+        <p>{{ loop.index }}. {{ question.question }}</p>
+        <p>{{ looks[q_index] }} Your answer: {{ user_answers[q_index] }} | Correct: {{ question.answer }}</p>
+    {% endfor %}
+
+    {% elif questions %} 
+        {% for question in questions -%}
+        {% set q_index = loop.index0 %}
+        <p> {{ loop.index }}. {{ question.question }}</p>
+            {% for option in question.options -%}
+            <input type="radio" name="question_{{ q_index }}" value="{{ "ABCD"[loop.index0] }}"> {{ option }}
+            {% endfor %}
+        {% endfor %}
+        <p class="button">
+        <button type="submit">Submit the answers</button>
+        </p>
+
+
+        {% if error %}
+        <p class="error">{{ error }}</p>
+        {% endif %}
+    {% endif %}
+
+</form>
+{% endblock %}
