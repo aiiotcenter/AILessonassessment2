@@ -1,6 +1,33 @@
-/venv
-env.
-/__pycache__
-pyc.*
-/instance
-flask_session
+# Secrets
+.env
+*.env
+!.env.example
+
+# Database (schema is committed, data is not)
+*.db
+*.sqlite
+*.sqlite3
+
+# Uploads
+uploads/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+
+# Virtual environment
+venv/
+.venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Flask
+instance/
+flask_session/

@@ -1,31 +1,45 @@
-from flask import render_template, Blueprint, request, session
+from flask import render_template, Blueprint, request, abort
 from app.services import quiz_generator
 import json
+from app.db import get_db
 
 quiz_bp = Blueprint("quiz", __name__)
 
-@quiz_bp.route("/quiz", methods=["POST", "GET"])
-def quiz():
-    lesson = session["summary"]
+@quiz_bp.route("/lesson/<int:lesson_id>/quiz")
+def quiz(lesson_id):
+    db = get_db()
+    lesson = db.execute("SELECT * FROM lessons WHERE id = ?", (lesson_id,)).fetchone()
+    if lesson is None:
+        abort(404)
     try:
-        questions = quiz_generator(lesson).replace("```json", "").replace("```", "").replace("\\", "\\\\")
+        questions = quiz_generator(lesson["summary"])
         clean_questions = json.loads(questions.strip())
-        session["questions"] = clean_questions
-        return render_template("quiz.html", questions= clean_questions)
+
+        cursor = db.execute(
+        "INSERT INTO quizzes (lesson_id, questions) VALUES (?, ?)",
+        (lesson_id, json.dumps(clean_questions)),
+                )
+        db.commit()
+        quiz_id = cursor.lastrowid
+
+        return render_template("quiz.html", questions= clean_questions, quiz_id=quiz_id)
     except Exception as e:
         return render_template("quiz.html", error=f"Something went wrong: {e}")
     
-@quiz_bp.route("/quiz/submit", methods=["POST", "GET"])
-def correction():
-    correct_answers = session["questions"]
+@quiz_bp.route("/quiz/<int:quiz_id>/submit", methods=["POST"])
+def correction(quiz_id):
+    db = get_db()
+    quiz = db.execute("SELECT * FROM quizzes WHERE id = ?", (quiz_id,)).fetchone()
+    if quiz is None:
+        abort(404)
+    correct_answers = json.loads(quiz["questions"])
 
     score = 0
     user_answers = []
     looks = []
-    for i in range(len(session["questions"])):
+    for i in range(len(correct_answers)):
         answer = request.form.get(f"question_{i}")
         user_answers.append(answer)
-        correct_letter = correct_answers[i]["answer"].strip().upper()[0]
 
         if correct_answers[i]["answer"] == user_answers[i]:
             looks.append("O")
@@ -33,4 +47,4 @@ def correction():
         else:
             looks.append("X")
     
-    return render_template("quiz.html", score=score , user_answers=user_answers, looks=looks, correct_answers= correct_answers)
+    return render_template("quiz.html", score=score , user_answers=user_answers, looks=looks, correct_answers= correct_answers, quiz_id=quiz_id)

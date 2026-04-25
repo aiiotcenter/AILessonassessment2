@@ -102,14 +102,29 @@ textarea {
 button {
 
   margin-left: 0.5em;
+
+.btn {
+  display: inline-block;
+  padding: 0.3em 0.8em;
+  border: 1px solid #999;
+  border-radius: 4px;
+  text-decoration: none;
+  color: black;
+  background: #f3f3f3;
+  cursor: pointer;
+}
+.btn:hover {
+  background: #e0e0e0;
+}
+
 }
 </style>
 </form>
 
-  {% if response %}
-  <form action="/quiz" method="POST">
-    <button type="submit">Generate Quiz</button>
-  </form>
+  {% if response and lesson_id %}
+  <p class="button">
+  <a href="{{ url_for('quiz.quiz', lesson_id=lesson_id) }}" class="btn">Generate Quiz</a>
+  </p>  
   {% endif %}
 
 {% endblock %}

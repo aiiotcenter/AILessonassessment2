@@ -1,7 +1,14 @@
-from flask import render_template, Blueprint, request, session
+from flask import render_template, Blueprint, request
 from app.services import lesson_assistant
 from markdown import markdown
 import bleach
+from app.db import get_db
+import os
+import uuid
+
+# TODO (post-auth): submit route exposes correct answers to anyone who knows quiz_id.
+# Restrict to authenticated user who actually submitted, via a submissions table.
+# TODO: replace hardcoded user_id=1 with session-based user when auth is added
 
 lessons_bp = Blueprint("lesson", __name__)
 
@@ -14,9 +21,18 @@ def lesson():
                 sanitized_input = bleach.clean(topic, tags=[])
                 try:
                     response = lesson_assistant(sanitized_input)
-                    return render_template("lesson.html", response= markdown(response))
+                    summary = response[:2000]
+                    title = topic[:100]
+                    db = get_db()
+                    cursor = db.execute(
+                        "INSERT INTO lessons (user_id, title, summary, pdf_path) VALUES (?, ?, ?, ?)",
+                        (1, title, summary, None),
+                    )
+                    db.commit()
+                    lesson_id = cursor.lastrowid
+                    return render_template("lesson.html", response= markdown(response), lesson_id=lesson_id)
                 except Exception as e:
-                    return render_template("lesson.html", error= f"ERROR: Something went wrong")
+                    return render_template("lesson.html", error= f"ERROR: {e}")
             else:
                 return render_template("lesson.html", error= "ERROR: please enter a valid question")
         else:
@@ -28,10 +44,24 @@ def lesson():
                 else:
                     try:
                         response = lesson_assistant("summarize this pdf", pdf)
-                        session["summary"] = response[:2000]
-                        return render_template("lesson.html", response= markdown(response))
+                        summary = response[:2000]
+
+                        uuid_filename = uuid.uuid4().hex + ".pdf"
+                        pdf_path = os.path.join("app", "uploads", uuid_filename)
+                        title = file.filename.rsplit(".", 1)[0]
+                        with open(pdf_path, "wb") as f:
+                            f.write(pdf)
+
+                        db = get_db()
+                        cursor = db.execute(
+                        "INSERT INTO lessons (user_id, title, summary, pdf_path) VALUES (?, ?, ?, ?)",
+                        (1, title, summary, pdf_path),
+                                )
+                        db.commit()
+                        lesson_id = cursor.lastrowid
+                        return render_template("lesson.html", response= markdown(response),lesson_id=lesson_id)
                     except Exception as e:
-                        return render_template("lesson.html", error= "ERROR: Something went wrong")
+                        return render_template("lesson.html", error= f"ERROR: {e}")
 
     else:
         return render_template("lesson.html")
