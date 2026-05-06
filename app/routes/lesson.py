@@ -1,4 +1,4 @@
-from flask import render_template, Blueprint, request
+from flask import render_template, Blueprint, request, abort
 from app.services import lesson_assistant
 from markdown import markdown
 import bleach
@@ -44,7 +44,7 @@ def lesson():
                 else:
                     try:
                         response = lesson_assistant("summarize this pdf", pdf)
-                        summary = response[:2000]
+                        summary = response
 
                         uuid_filename = uuid.uuid4().hex + ".pdf"
                         pdf_path = os.path.join("app", "uploads", uuid_filename)
@@ -66,3 +66,11 @@ def lesson():
     else:
         return render_template("lesson.html")
     
+@lessons_bp.route("/lesson/<int:lesson_id>")
+def view_lesson(lesson_id):
+    db = get_db()
+    lesson = db.execute("SELECT * FROM lessons WHERE id = ?", (lesson_id,)).fetchone()
+    if lesson is None:
+        abort(404)
+    else:
+        return render_template("lesson_view.html", lesson=lesson, summary_html=markdown(lesson["summary"]))

@@ -47,4 +47,7 @@ def correction(quiz_id):
         else:
             looks.append("X")
     
+    db.execute("UPDATE quizzes SET score = ? WHERE id = ?",(score, quiz_id))
+    db.commit()
+    
     return render_template("quiz.html", score=score , user_answers=user_answers, looks=looks, correct_answers= correct_answers, quiz_id=quiz_id)

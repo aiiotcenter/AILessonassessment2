@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% include "_sidebar.html" %}
+
+<h2>{{ lesson.title }}</h2>
+{{ summary_html | safe }}
+<a href="{{ url_for('quiz.quiz', lesson_id=lesson.id) }}" class="btn">Generate Quiz</a>
+{% endblock %}
