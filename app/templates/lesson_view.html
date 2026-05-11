@@ -5,5 +5,76 @@
 
 <h2>{{ lesson.title }}</h2>
 {{ summary_html | safe }}
+
+<section data-lesson-id="{{ lesson.id }}">
+    <h3>Chat about this lesson</h3>
+    <div id="chat-messages">
+        <p class="empty-state">Ask a question about this lesson.</p>
+    </div>
+    <input type="text" id="chat-input" autocomplete="off" placeholder="Ask a question..." />
+    <button type="button" id="chat-send">Send</button>
+</section>
+
 <a href="{{ url_for('quiz.quiz', lesson_id=lesson.id) }}" class="btn">Generate Quiz</a>
+
+
+<script>
+const sendButton = document.getElementById("chat-send");
+const chatInput = document.getElementById("chat-input");
+const chatMessages = document.getElementById("chat-messages");
+const chatSection = chatMessages.parentElement;
+
+function appendMessage(role, htmlContent) {
+    const bubble = document.createElement("div");
+    bubble.className = `chat-bubble chat-${role}`;
+    bubble.innerHTML = htmlContent;
+    chatMessages.appendChild(bubble);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+sendButton.addEventListener("click", async function() {
+    const question = chatInput.value.trim();
+    const lessonId = chatSection.dataset.lessonId;
+
+    if (!question) {
+        return;
+    }
+
+    // Clear empty-state placeholder on first message
+    const placeholder = chatMessages.querySelector(".empty-state");
+    if (placeholder) {
+        placeholder.remove();
+    }
+
+    // Show the user's question immediately
+    appendMessage("user", question);
+
+    // Clear and disable input while waiting
+    chatInput.value = "";
+    chatInput.disabled = true;
+    sendButton.disabled = true;
+
+    try {
+        const response = await fetch(`/lesson/${lessonId}/chat`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ question: question })
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+            appendMessage("assistant", data.answer);
+        } else {
+            appendMessage("error", `Error: ${data.error || "Something went wrong"}`);
+        }
+    } catch (err) {
+        appendMessage("error", `Network error: ${err.message}`);
+    } finally {
+        chatInput.disabled = false;
+        sendButton.disabled = false;
+        chatInput.focus();
+    }
+});
+</script>
 {% endblock %}
