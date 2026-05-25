@@ -37,10 +37,9 @@ def quiz_generator(lesson):
     api_call = lambda: client.models.generate_content(
             model= "gemini-2.5-flash",
             contents = f"""Based on this lesson:
-{lesson}
-Generate 5 multiple choice questions. Each question must have exactly 4 options labeled A) B) C) D), 
-and the answer field must be the letter (A, B, C, or D) of the correct option.""",   
-            
+                        {lesson}
+                        Generate 5 multiple choice questions. Each question must have exactly 4 options labeled A) B) C) D), 
+                        and the answer field must be the letter (A, B, C, or D) of the correct option.""",   
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
                 response_schema=list[Question],
@@ -49,10 +48,9 @@ and the answer field must be the letter (A, B, C, or D) of the correct option.""
     response = call_with_retry(api_call)
     return response.text
 
-def call_with_retry(api_call, max_attempts=1000000, base_delay=0):
+def call_with_retry(api_call, max_attempts=4, base_delay=1):
     repeatable = [503, 500]
     for attempt in range(max_attempts):
-        print(attempt)
         try:
             return api_call()
         except ServerError as e:

@@ -1,11 +1,13 @@
-from flask import render_template, Blueprint, request, abort, jsonify
+from flask import render_template, Blueprint, request, abort, jsonify, redirect, url_for
 from app.services import lesson_assistant
 from markdown import markdown
 import bleach
 from app.db import get_db
 import os
 import uuid
+from config import UPLOAD_DIR
 
+# TODO (feature): persist chat history per lesson — new table, load on view_lesson, insert on chat
 # TODO (post-auth): submit route exposes correct answers to anyone who knows quiz_id.
 # Restrict to authenticated user who actually submitted, via a submissions table.
 # TODO: replace hardcoded user_id=1 with session-based user when auth is added
@@ -21,7 +23,7 @@ def lesson():
                 sanitized_input = bleach.clean(topic, tags=[])
                 try:
                     response = lesson_assistant(sanitized_input)
-                    summary = response[:2000]
+                    summary = response
                     title = topic[:100]
                     db = get_db()
                     cursor = db.execute(
@@ -30,7 +32,7 @@ def lesson():
                     )
                     db.commit()
                     lesson_id = cursor.lastrowid
-                    return render_template("lesson.html", response= markdown(response), lesson_id=lesson_id)
+                    return redirect(url_for("lesson.view_lesson", lesson_id=lesson_id))
                 except Exception as e:
                     return render_template("lesson.html", error= f"ERROR: {e}")
             else:
@@ -38,7 +40,7 @@ def lesson():
         else:
             file = request.files["file"] 
             pdf = file.read()
-            if (file.filename).endswith(".pdf"):
+            if (file.filename).lower().endswith(".pdf"):
                 if pdf == b"":
                     return render_template("lesson.html", error= f"ERROR: The File is Empty")
                 else:
@@ -47,7 +49,7 @@ def lesson():
                         summary = response
 
                         uuid_filename = uuid.uuid4().hex + ".pdf"
-                        pdf_path = os.path.join("app", "uploads", uuid_filename)
+                        pdf_path = os.path.join(UPLOAD_DIR, uuid_filename)
                         title = file.filename.rsplit(".", 1)[0]
                         with open(pdf_path, "wb") as f:
                             f.write(pdf)
@@ -55,13 +57,15 @@ def lesson():
                         db = get_db()
                         cursor = db.execute(
                         "INSERT INTO lessons (user_id, title, summary, pdf_path) VALUES (?, ?, ?, ?)",
-                        (1, title, summary, pdf_path),
+                        (1, title, summary, uuid_filename),
                                 )
                         db.commit()
                         lesson_id = cursor.lastrowid
-                        return render_template("lesson.html", response= markdown(response),lesson_id=lesson_id)
+                        return redirect(url_for("lesson.view_lesson", lesson_id=lesson_id))
                     except Exception as e:
                         return render_template("lesson.html", error= f"ERROR: {e}")
+            else:
+                return render_template("lesson.html", error= "ERROR: Only PDF files are supported")
 
     else:
         return render_template("lesson.html")
@@ -96,14 +100,15 @@ def chat(lesson_id):
             chat_prompt = (f"Answer this question using only the content of the attached lesson PDF. "
                             f"If the answer isn't in the lesson, say so clearly.\n\n"
                             f"Question: {question}")
-            with open(lesson["pdf_path"], "rb") as f:
+            with open(os.path.join(UPLOAD_DIR,lesson["pdf_path"]), "rb") as f:
                 pdf_bytes = f.read()
             return jsonify({"answer": markdown(lesson_assistant(chat_prompt, pdf_bytes))}), 200
         else:
-            chat_prompt = (f"Here is the lesson content:\n\n{lesson['summary']}\n\n"
-                            f"Answer this question using only the lesson content above. "
-                            f"If the answer isn't there, say so clearly.\n\n"
-                            f"Question: {question}")
+            chat_prompt = (f"The user is studying this topic. Here's the summary:\n\n{lesson['summary']}\n\n"
+                           f"Answer their question. Use the summary above as context, but you may "
+                           f"draw on general knowledge about this topic for related factual questions. "
+                           f"If the question is completely unrelated to the topic, say so.\n\n"
+                           f"Question: {question}")
             return jsonify({"answer": markdown(lesson_assistant(chat_prompt))}), 200
     except Exception as e:
                     return jsonify({"error": str(e)}), 500

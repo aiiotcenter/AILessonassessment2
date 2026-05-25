@@ -18,7 +18,6 @@ def close_connection(exception):
 def init_app(app):
     app.teardown_appcontext(close_connection)
 
-# TODO: use __file__-relative path so this works from any cwd
 def init_db():
     db = sqlite3.connect(DATABASE)
     with open("app/db/database.sql") as f:
